@@ -1,0 +1,139 @@
+#!/bin/bash
+# ============================================================
+# ░█▀▄░█▀▀░█▀█░█░█░█▄█░█▀▄░█▀▀
+# ░█▀▄░▀▀█░█▀▀░█▄█░█░█░█▀▄░█░░
+# ░▀▀░░▀▀▀░▀░░░▀░▀░▀░▀░▀░▀░▀▀▀
+# Author: FlickGMD 
+# Repo: https://github.com/FlickGMD/AutoBSPWM 
+# Date: 2025-06-21 21:18
+# Copyright © 2025 
+# =============================================================
+
+# Monitor Configuration (ESTABLISH LAYOUT FIRST)
+xrandr --output HDMI-0 --mode 1920x1080 --rate 119.98 --primary --output DP-1 --mode 1920x1080 --rate 60.00 --above HDMI-0 --output DP-3 --mode 1366x768 --rate 59.79 --right-of HDMI-0
+
+# Set Workspaces for each monitor
+bspc monitor HDMI-0 -d I II III
+bspc monitor DP-1 -d IV V VI
+bspc monitor DP-3 -d VII VIII IX
+
+# ░█▀▀░█▀▄░█▀▄░█▀█░█▀▄░░░█░░░█▀█░█▀▀░█▀▀
+# ░█▀▀░█▀▄░█▀▄░█░█░█▀▄░░░█░░░█░█░█░█░▀▀█
+# ░▀▀▀░▀░▀░▀░▀░▀▀▀░▀░▀░░░▀▀▀░▀▀▀░▀▀▀░▀▀▀
+readonly ERROR_LOG="${HOME}/.bspwm_errors"
+echo "--- BSPWM Start: $(date) ---" >> "${ERROR_LOG}"
+THEME="default"
+
+# Function to log both stdout and stderr
+log_cmd() {
+  echo "[$(date '+%Y-%m-%d %H:%M:%S')] Starting: $*" >> "${ERROR_LOG}"
+  "$@" >> "${ERROR_LOG}" 2>&1
+}
+
+# ░█▀▄░█▀█░█▀▀░█▄█░█▀█░█▀█░█▀▀
+# ░█░█░█▀█░█▀▀░█░█░█░█░█░█░▀▀█
+# ░▀▀░░▀░▀░▀▀▀░▀░▀░▀▀▀░▀░▀░▀▀▀
+
+start_daemons(){
+  killall sxhkd 2>/dev/null
+  killall polybar 2>/dev/null
+  pidof -q picom || picom &
+  pidof -q eww || eww daemon &
+  
+  # Ensure sxhkd starts after X layout is settled
+  sleep 1
+  sxhkd -c ~/.config/sxhkd/sxhkdrc &
+
+  # Dunst
+  killall dunst 2>/dev/null
+  pidof -q dunst || dunst &
+
+  wmname LG3D &
+}
+
+start_daemons >> "${ERROR_LOG}" 2>&1 &
+
+# ░█▀▀░█░░░▀█▀░█▀█░█▀▄░█▀█░█▀█░█▀▄░█▀▄░░░█▀▄░█▀█░█▀▀░█▄█░█▀█░█▀█
+# ░█░░░█░░░░█░░█▀▀░█▀▄░█░█░█▀█░█▀▄░█░█░░░█░█░█▀█░█▀▀░█░█░█░█░█░█
+# ░▀▀▀░▀▀▀░▀▀▀░▀░░░▀▀░░▀▀▀░▀░▀░▀░▀░▀▀░░░░▀▀░░▀░▀░▀▀▀░▀░▀░▀▀▀░▀░▀
+
+clipboard() {
+    local virt_type=$(systemd-detect-virt 2>/dev/null || echo "none")
+
+    case "$virt_type" in
+        vmware)
+            if command -v vmware-user-suid-wrapper &> /dev/null; then
+                vmware-user-suid-wrapper &
+                vmware-user &
+            fi
+            ;;
+        oracle)
+            if command -v VBoxClient-all &> /dev/null; then
+                VBoxClient-all &
+            elif command -v VBoxClient &> /dev/null; then
+                VBoxClient --clipboard &
+                VBoxClient --draganddrop &
+                VBoxClient --checkhostversion &
+                VBoxClient --seamless &
+            fi
+            ;;
+        kvm|qemu)
+            if command -v spice-vdagent &> /dev/null; then
+                spice-vdagent &
+            fi
+            ;;
+        *)
+            ;;
+    esac
+}
+
+clipboard >> "${ERROR_LOG}" 2>&1 &
+
+# ░█░█░█▀█░█░░░█░░░█▀█░█▀█░█▀█░█▀▀░█▀▄
+# ░█▄█░█▀█░█░░░█░░░█▀▀░█▀█░█▀▀░█▀▀░█▀▄
+# ░▀░▀░▀░▀░▀▀▀░▀▀▀░▀░░░▀░▀░▀░░░▀▀▀░▀░▀
+
+wall(){
+  if pidof -q xwinwrap > /dev/null; then 
+    pkill xwinwrap
+  fi
+  path="${1}"
+  for monitor in $(bspc query -M --names); do
+      /usr/bin/feh --bg-fill --output "$monitor" "${path}" &
+  done
+}
+
+wall ~/Imágenes/wallpapers/Themes/"${THEME^}"/Wallpaper.jpg >> "${ERROR_LOG}" 2>&1 &
+
+# ░█▀▄░█░█░█░░░█▀▀░█▀▀
+# ░█▀▄░█░█░█░░░█▀▀░▀▀█
+# ░▀░▀░▀▀▀░▀▀▀░▀▀▀░▀▀▀
+ 
+bspc rule -a Tk state=floating >> "$ERROR_LOG" 2>&1
+bspc rule -a "Toplevel" state=floating >> "$ERROR_LOG" 2>&1
+
+# ░█▀▀░█▀█░█▀█░█▀▀░▀█▀░█▀▀░█░█░█▀▄░█▀█░▀█▀░▀█▀░█▀█░█▀█░█▀▀
+# ░█░░░█░█░█░█░█▀▀░░█░░█░█░█░█░█▀▄░█▀█░░█░░░█░░█░█░█░█░▀▀█
+# ░▀▀▀░▀▀▀░▀░▀░▀░░░▀▀▀░▀▀▀░▀▀▀░▀░▀░▀░▀░░▀░░▀▀▀░▀▀▀░▀░▀░▀▀▀
+
+[[ -f "${HOME}/.Xresources" ]] && xrdb -merge "${HOME}/.Xresources"
+xsetroot -cursor_name left_ptr
+
+focused_color="#C2F6FC"
+normal_color="#1e1e2e"
+
+bspc config window_gap          10
+bspc config split_ratio          0.52
+bspc config borderless_monocle   true
+bspc config gapless_monocle      true
+bspc config focused_border_color "${focused_color}"
+bspc config normal_border_color "${normal_color}"
+bspc config border_width 2
+bspc config focus_follows_pointer true
+
+# ░█▀█░█▀█░█░░░█░█░█▀▄░█▀█░█▀▄
+# ░█▀▀░█░█░█░░░░█░░█▀▄░█▀█░█▀▄
+# ░▀░░░▀▀▀░▀▀▀░░▀░░▀▀░░▀░▀░▀░▀ 
+ 
+sleep 1
+~/.config/polybar/./launch.sh >> "${ERROR_LOG}" 2>&1 &
